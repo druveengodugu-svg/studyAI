@@ -138,34 +138,7 @@ export {
 };
 
 // ============================================================
-// Manual Verification & Console Tests
+// Output
 // ============================================================
 
-console.log("=== 1. Student Profile ===");
-console.log(student);
-
-console.log("\n=== 2. All Tasks ===");
-console.log(tasks);
-
-const pendingTasks = getTasksByStatus(tasks, "pending");
-console.log("\n=== 3. Pending Tasks ===");
-console.log(pendingTasks);
-
-const completedTasks = getTasksByStatus(tasks, "completed");
-console.log("\n=== 4. Completed Tasks ===");
-console.log(completedTasks);
-
-const inProgressTasks = getTasksByStatus(tasks, "in-progress");
-console.log("\n=== 5. In-Progress Tasks ===");
-console.log(inProgressTasks);
-
-console.log("\n=== 6. Student Summary ===");
 console.log(getStudentSummary(student, tasks));
-
-const overdueTasks = getOverdueTasks(tasks);
-console.log("\n=== 7. Overdue Tasks ===");
-console.log(overdueTasks);
-console.log(
-  "Overdue Task Titles:",
-  overdueTasks.map((task) => `${task.title} (Due: ${task.dueDate.toDateString()})`)
-);
