@@ -1,0 +1,10 @@
+{
+  "name": "studyai",
+  "version": "1.0.0",
+  "description": "StudyAI - AI-Powered Student Productivity Platform (Day 1 Foundation)",
+  "type": "module",
+  "main": "server/data/sampleData.js",
+  "scripts": {
+    "start": "node server/data/sampleData.js"
+  }
+}
