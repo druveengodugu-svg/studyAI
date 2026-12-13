@@ -1,4 +1,9 @@
+import { Link } from "react-router-dom";
+import { useTasks } from "../context/TaskContext.jsx";
+
 const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
+  const { deleteTask } = useTasks();
+
   const title = task?.title || "Untitled Task";
   const subject = task?.subject || "General";
   const priority = task?.priority || "Medium";
@@ -12,6 +17,14 @@ const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
   } else if (normalizedPriority === "low") {
     priorityBadgeClass = "badge badge-low";
   }
+
+  const handleDelete = () => {
+    if (onDeleteTask) {
+      onDeleteTask(task.id);
+    } else {
+      deleteTask(task.id);
+    }
+  };
 
   return (
     <article className="task-card">
@@ -28,6 +41,9 @@ const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
       </div>
 
       <div className="task-card-actions">
+        <Link to={`/tasks/${task.id}`} className="card-action-btn view-btn">
+          View Details
+        </Link>
         <button
           type="button"
           className="card-action-btn edit-btn"
@@ -38,7 +54,7 @@ const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
         <button
           type="button"
           className="card-action-btn delete-btn"
-          onClick={() => onDeleteTask?.(task.id)}
+          onClick={handleDelete}
         >
           Delete
         </button>
