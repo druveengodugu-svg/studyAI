@@ -233,6 +233,20 @@ const createDatabase = (sampleData = {}) => {
   };
 
   /**
+   * Retrieves a single student by ID, or null if not found.
+   * @param {string|number} id - Student identifier.
+   * @returns {Object|null} Cloned matching student or null.
+   */
+  const getStudent = (id) => {
+    if (id === undefined || id === null) {
+      return null;
+    }
+
+    const foundStudent = studentsStore.find((student) => student.id === id);
+    return foundStudent ? cloneValue(foundStudent) : null;
+  };
+
+  /**
    * Immutably updates an existing task with the supplied properties.
    * @param {string|number} id - Target task ID.
    * @param {Object} updates - Fields to update.
@@ -415,6 +429,7 @@ const createDatabase = (sampleData = {}) => {
   return {
     addTask,
     getTask,
+    getStudent,
     updateTask,
     deleteTask,
     getAllTasks,
