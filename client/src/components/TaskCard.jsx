@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { Link } from "react-router-dom";
 import { useTasks } from "../context/TaskContext.jsx";
 
-const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
+const TaskCard = memo(({ task, onEditTask, onDeleteTask }) => {
   const { deleteTask } = useTasks();
 
   const title = task?.title || "Untitled Task";
@@ -61,6 +62,8 @@ const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
       </div>
     </article>
   );
-};
+});
+
+TaskCard.displayName = "TaskCard";
 
 export default TaskCard;

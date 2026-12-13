@@ -741,3 +741,110 @@ body {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Day 9: LoadingSpinner, ErrorMessage & EmptyState */
+@keyframes studyai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-state {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.loading-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid #dbeafe;
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: studyai-spin 0.75s linear infinite;
+}
+
+.loading-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.error-state {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.error-state-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.error-state-title {
+  color: #991b1b;
+  font-size: 0.95rem;
+}
+
+.error-state-text {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+.retry-btn {
+  padding: 0.55rem 1rem;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--danger);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.retry-btn:hover {
+  background-color: var(--danger-hover);
+}
+
+.empty-state-card {
+  background-color: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 2.25rem 1.25rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.empty-state-description {
+  margin: 0 0 0.5rem;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.detail-back-wrapper {
+  margin-top: 1.25rem;
+}

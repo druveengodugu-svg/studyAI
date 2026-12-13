@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Login = () => {
-  const { login } = useAuth();
+  const { login, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -36,7 +36,7 @@ const Login = () => {
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const trimmedEmail = email.trim();
@@ -57,7 +57,7 @@ const Login = () => {
       return;
     }
 
-    const result = login(trimmedEmail, password);
+    const result = await login(trimmedEmail, password);
     if (!result.success) {
       setAuthError(result.error);
       return;
@@ -115,8 +115,12 @@ const Login = () => {
           ) : null}
         </div>
 
-        <button type="submit" className="submit-btn full-width-btn">
-          Login
+        <button
+          type="submit"
+          className="submit-btn full-width-btn"
+          disabled={loading}
+        >
+          {loading ? "Signing in..." : "Login"}
         </button>
       </form>
 

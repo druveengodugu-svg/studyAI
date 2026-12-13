@@ -1,31 +1,47 @@
 import { useNavigate, useParams } from "react-router-dom";
-import { useTasks } from "../context/TaskContext.jsx";
+import useFetch from "../hooks/useFetch.js";
+import { getTaskById } from "../services/taskService.js";
+import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import ErrorMessage from "../components/ErrorMessage.jsx";
 
 const TaskDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getTaskById } = useTasks();
 
-  const task = getTaskById(id);
+  const { data: task, loading, error, refetch } = useFetch(
+    () => getTaskById(id),
+    [id]
+  );
 
   const handleBackToDashboard = () => {
     navigate("/dashboard");
   };
 
-  if (!task) {
+  if (loading) {
     return (
-      <section className="detail-card" aria-label="Task not found">
-        <h2 className="section-title">Task Not Found</h2>
-        <p className="detail-not-found-text">
-          No task was found with ID &ldquo;{id}&rdquo;. It may have been deleted.
-        </p>
-        <button
-          type="button"
-          className="submit-btn"
-          onClick={handleBackToDashboard}
-        >
-          Back to Dashboard
-        </button>
+      <section className="detail-card" aria-label="Loading task details">
+        <LoadingSpinner message="Loading task details..." />
+      </section>
+    );
+  }
+
+  if (error || !task) {
+    return (
+      <section className="detail-card" aria-label="Task unavailable">
+        <ErrorMessage
+          error={error}
+          message={error || `Task not found (ID: ${id}).`}
+          onRetry={refetch}
+        />
+        <div className="detail-back-wrapper">
+          <button
+            type="button"
+            className="submit-btn"
+            onClick={handleBackToDashboard}
+          >
+            Back to Dashboard
+          </button>
+        </div>
       </section>
     );
   }

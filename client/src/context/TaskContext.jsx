@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useState } from "react";
 import useLocalStorage from "../hooks/useLocalStorage.js";
-
-const TASKS_STORAGE_KEY = "studyai_tasks";
+import { TASKS_STORAGE_KEY } from "../services/taskService.js";
 
 const generateTaskId = () => {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -18,6 +17,19 @@ const TaskProvider = ({ children }) => {
 
   const [filter, setFilter] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
+
+  /**
+   * Synchronizes tasks fetched from the service layer into shared TaskContext state.
+   * @param {Array<Object>} fetchedTasks - Tasks returned by taskService.getTasks().
+   */
+  const hydrateTasks = useCallback(
+    (fetchedTasks) => {
+      if (Array.isArray(fetchedTasks)) {
+        setStoredTasks(fetchedTasks.map((task) => ({ ...task })));
+      }
+    },
+    [setStoredTasks]
+  );
 
   const addTask = useCallback(
     (taskData) => {
@@ -77,7 +89,7 @@ const TaskProvider = ({ children }) => {
     return matchesStatus && matchesSearch;
   });
 
-  // Compute live task statistics for Dashboard
+  // Compute live task statistics dynamically
   const stats = tasks.reduce(
     (acc, task) => {
       acc.total += 1;
@@ -97,6 +109,7 @@ const TaskProvider = ({ children }) => {
     searchTerm,
     setSearchTerm,
     stats,
+    hydrateTasks,
     addTask,
     updateTask,
     deleteTask,

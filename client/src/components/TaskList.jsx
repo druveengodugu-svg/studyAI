@@ -1,21 +1,40 @@
 import { useTasks } from "../context/TaskContext.jsx";
+import EmptyState from "./EmptyState.jsx";
 import TaskCard from "./TaskCard.jsx";
 
-const getEmptyMessage = ({ totalTasksCount, searchQuery, selectedFilter }) => {
+const getEmptyStateProps = ({ totalTasksCount, searchQuery, selectedFilter, onResetFilters }) => {
   if (totalTasksCount === 0) {
-    return "No tasks available. Add your first task!";
+    return {
+      title: "No tasks available",
+      description: "You haven't created any tasks yet. Add your first study task above!",
+    };
   }
 
   const trimmedSearch = searchQuery.trim();
   if (trimmedSearch !== "" && selectedFilter !== "All") {
-    return `No ${selectedFilter} tasks match "${trimmedSearch}".`;
+    return {
+      title: "No matching tasks",
+      description: `No ${selectedFilter} tasks match "${trimmedSearch}".`,
+      actionLabel: "Reset Search & Filters",
+      onAction: onResetFilters,
+    };
   }
 
   if (trimmedSearch !== "") {
-    return `No tasks match your search "${trimmedSearch}".`;
+    return {
+      title: "No tasks match your search",
+      description: `No study tasks matched "${trimmedSearch}".`,
+      actionLabel: "Clear Search",
+      onAction: onResetFilters,
+    };
   }
 
-  return `No tasks found with status "${selectedFilter}".`;
+  return {
+    title: `No ${selectedFilter} tasks`,
+    description: `There are currently no tasks with status "${selectedFilter}".`,
+    actionLabel: "Show All Tasks",
+    onAction: onResetFilters,
+  };
 };
 
 const TaskList = ({
@@ -30,7 +49,9 @@ const TaskList = ({
     tasks: allTasks,
     filteredTasks,
     searchTerm,
+    setSearchTerm,
     filter,
+    setFilter,
     deleteTask,
   } = useTasks();
 
@@ -40,16 +61,22 @@ const TaskList = ({
   const selectedFilter = propSelectedFilter ?? filter;
   const handleDeleteTask = onDeleteTask ?? deleteTask;
 
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setFilter("All");
+  };
+
   if (!Array.isArray(displayTasks) || displayTasks.length === 0) {
-    const emptyMessage = getEmptyMessage({
+    const emptyProps = getEmptyStateProps({
       totalTasksCount,
       searchQuery,
       selectedFilter,
+      onResetFilters: handleResetFilters,
     });
 
     return (
       <section className="task-list-section" aria-label="Study tasks">
-        <p className="empty-tasks-message">{emptyMessage}</p>
+        <EmptyState {...emptyProps} />
       </section>
     );
   }

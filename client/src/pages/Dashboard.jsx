@@ -1,16 +1,22 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTasks } from "../context/TaskContext.jsx";
+import useFetch from "../hooks/useFetch.js";
+import { getTasks } from "../services/taskService.js";
 import AddTaskForm from "../components/AddTaskForm.jsx";
 import EditTaskForm from "../components/EditTaskForm.jsx";
 import SearchBar from "../components/SearchBar.jsx";
 import FilterTabs from "../components/FilterTabs.jsx";
+import StatsBar from "../components/StatsBar.jsx";
+import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import ErrorMessage from "../components/ErrorMessage.jsx";
 import TaskList from "../components/TaskList.jsx";
 
 const Dashboard = () => {
   const { user } = useAuth();
   const {
-    stats,
+    tasks,
+    hydrateTasks,
     addTask,
     updateTask,
     deleteTask,
@@ -20,19 +26,39 @@ const Dashboard = () => {
     setSearchTerm,
   } = useTasks();
 
+  const { data: fetchedTasks, loading, error, refetch } = useFetch(getTasks);
   const [editingTask, setEditingTask] = useState(null);
 
-  const handleUpdateTask = (updatedTask) => {
-    updateTask(updatedTask.id, updatedTask);
-    setEditingTask(null);
-  };
-
-  const handleDeleteTask = (taskId) => {
-    deleteTask(taskId);
-    if (editingTask?.id === taskId) {
-      setEditingTask(null);
+  // Sync service-layer response into TaskContext without keeping duplicate Dashboard state
+  useEffect(() => {
+    if (Array.isArray(fetchedTasks)) {
+      hydrateTasks(fetchedTasks);
     }
-  };
+  }, [fetchedTasks, hydrateTasks]);
+
+  const handleEditTask = useCallback((task) => {
+    setEditingTask(task);
+  }, []);
+
+  const handleUpdateTask = useCallback(
+    (updatedTask) => {
+      updateTask(updatedTask.id, updatedTask);
+      setEditingTask(null);
+    },
+    [updateTask]
+  );
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingTask(null);
+  }, []);
+
+  const handleDeleteTask = useCallback(
+    (taskId) => {
+      deleteTask(taskId);
+      setEditingTask((current) => (current?.id === taskId ? null : current));
+    },
+    [deleteTask]
+  );
 
   return (
     <div className="dashboard-page">
@@ -46,24 +72,7 @@ const Dashboard = () => {
           </p>
         </div>
 
-        <div className="stats-grid">
-          <div className="stat-card">
-            <span className="stat-label">Total Tasks</span>
-            <strong className="stat-value">{stats.total}</strong>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Pending</span>
-            <strong className="stat-value">{stats.pending}</strong>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">In-Progress</span>
-            <strong className="stat-value">{stats.inProgress}</strong>
-          </div>
-          <div className="stat-card">
-            <span className="stat-label">Completed</span>
-            <strong className="stat-value">{stats.completed}</strong>
-          </div>
-        </div>
+        <StatsBar tasks={tasks} />
       </section>
 
       <AddTaskForm onAddTask={addTask} />
@@ -73,7 +82,7 @@ const Dashboard = () => {
           key={editingTask.id}
           task={editingTask}
           onUpdateTask={handleUpdateTask}
-          onCancel={() => setEditingTask(null)}
+          onCancel={handleCancelEdit}
         />
       ) : null}
 
@@ -82,10 +91,16 @@ const Dashboard = () => {
         <FilterTabs selectedFilter={filter} onFilterChange={setFilter} />
       </section>
 
-      <TaskList
-        onEditTask={setEditingTask}
-        onDeleteTask={handleDeleteTask}
-      />
+      {loading ? (
+        <LoadingSpinner message="Loading tasks..." />
+      ) : error ? (
+        <ErrorMessage error={error} onRetry={refetch} />
+      ) : (
+        <TaskList
+          onEditTask={handleEditTask}
+          onDeleteTask={handleDeleteTask}
+        />
+      )}
     </div>
   );
 };
