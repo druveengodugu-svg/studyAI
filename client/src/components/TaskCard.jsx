@@ -1,4 +1,4 @@
-const TaskCard = ({ task }) => {
+const TaskCard = ({ task, onEditTask, onDeleteTask }) => {
   const title = task?.title || "Untitled Task";
   const subject = task?.subject || "General";
   const priority = task?.priority || "Medium";
@@ -25,6 +25,23 @@ const TaskCard = ({ task }) => {
           <strong>Subject:</strong> {subject}
         </span>
         <span className="status-pill">{status}</span>
+      </div>
+
+      <div className="task-card-actions">
+        <button
+          type="button"
+          className="card-action-btn edit-btn"
+          onClick={() => onEditTask?.(task)}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className="card-action-btn delete-btn"
+          onClick={() => onDeleteTask?.(task.id)}
+        >
+          Delete
+        </button>
       </div>
     </article>
   );
