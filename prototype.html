@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyAI Task Manager</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --loading-bg: #eff6ff;
+      --loading-border: #bfdbfe;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    header h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 0 0 1.25rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .add-form {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 0.9rem;
+    }
+
+    input[type="text"],
+    input[type="search"] {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background-color: #fff;
+    }
+
+    input[type="text"]:focus,
+    input[type="search"]:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    .search-group {
+      margin-bottom: 1rem;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1.05rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .add-btn {
+      background-color: var(--primary);
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .add-btn:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .status-banner {
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .loading-banner {
+      background-color: var(--loading-bg);
+      border: 1px solid var(--loading-border);
+      color: #1e40af;
+    }
+
+    .error-banner {
+      background-color: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--danger);
+    }
+
+    .task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: #ffffff;
+    }
+
+    .task-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-checkbox {
+      width: 1.1rem;
+      height: 1.1rem;
+      cursor: pointer;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .task-title {
+      font-size: 0.96rem;
+      word-break: break-word;
+    }
+
+    .task-item.completed .task-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .delete-btn {
+      background-color: var(--danger);
+      color: #ffffff;
+      padding: 0.42rem 0.75rem;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .delete-btn:hover:not(:disabled) {
+      background-color: var(--danger-hover);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 1.5rem 1rem;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      margin: 0;
+      font-size: 0.95rem;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>StudyAI Task Manager</h1>
+      <p class="subtitle">Interactive standalone prototype (mock data &amp; event delegation)</p>
+    </header>
+
+    <form id="add-task-form" class="add-form" novalidate>
+      <input
+        id="task-title-input"
+        type="text"
+        placeholder="Enter a new study task..."
+        aria-label="New study task title"
+      />
+      <button id="add-task-btn" class="add-btn" type="submit">Add Task</button>
+    </form>
+
+    <div class="search-group">
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Search tasks..."
+        aria-label="Search tasks"
+      />
+    </div>
+
+    <div id="loading-message" class="status-banner loading-banner" role="status" hidden>
+      Loading...
+    </div>
+
+    <div id="error-message" class="status-banner error-banner" role="alert" hidden></div>
+
+    <ul id="task-list" class="task-list"></ul>
+
+    <p id="empty-state" class="empty-state" hidden></p>
+  </main>
+
+  <script>
+    (() => {
+      // ------------------------------------------------------------
+      // 1. State & Mock Data (Separated from DOM & Event Handling)
+      // ------------------------------------------------------------
+      let nextTaskNumber = 6;
+      let tasks = [
+        { id: "task-001", title: "Practice JavaScript Array Methods", completed: false },
+        { id: "task-002", title: "Build Reusable Button Component in React", completed: false },
+        { id: "task-003", title: "Read Node.js Event Loop Documentation", completed: true },
+        { id: "task-004", title: "Complete ES6 Modules Quiz", completed: true },
+        { id: "task-005", title: "Implement Fetch API Client & Prototype", completed: false },
+      ];
+
+      let searchQuery = "";
+      let isBusy = false;
+
+      // DOM element references
+      const addTaskFormEl = document.getElementById("add-task-form");
+      const taskTitleInputEl = document.getElementById("task-title-input");
+      const addTaskBtnEl = document.getElementById("add-task-btn");
+      const searchInputEl = document.getElementById("search-input");
+      const loadingMessageEl = document.getElementById("loading-message");
+      const errorMessageEl = document.getElementById("error-message");
+      const taskListEl = document.getElementById("task-list");
+      const emptyStateEl = document.getElementById("empty-state");
+
+      /**
+       * Simulates an asynchronous mock operation delay.
+       * @param {number} ms - Delay duration in milliseconds.
+       * @returns {Promise<void>}
+       */
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      /**
+       * Generates a unique sequential task ID for newly added mock tasks.
+       * @returns {string}
+       */
+      const generateMockTaskId = () => {
+        const id = `task-${String(nextTaskNumber).padStart(3, "0")}`;
+        nextTaskNumber += 1;
+        return id;
+      };
+
+      // ------------------------------------------------------------
+      // 2. UI State & Rendering Logic
+      // ------------------------------------------------------------
+      const setLoading = (loading, message = "Loading...") => {
+        isBusy = loading;
+        addTaskBtnEl.disabled = loading;
+        loadingMessageEl.textContent = message;
+        loadingMessageEl.hidden = !loading;
+      };
+
+      const showError = (message) => {
+        errorMessageEl.textContent = message;
+        errorMessageEl.hidden = false;
+      };
+
+      const clearError = () => {
+        errorMessageEl.textContent = "";
+        errorMessageEl.hidden = true;
+      };
+
+      /**
+       * Filters tasks without mutating the original array.
+       * @returns {Array<Object>}
+       */
+      const getVisibleTasks = () => {
+        const normalizedQuery = searchQuery.trim().toLowerCase();
+        if (normalizedQuery === "") {
+          return tasks;
+        }
+        return tasks.filter((task) =>
+          task.title.toLowerCase().includes(normalizedQuery)
+        );
+      };
+
+      /**
+       * Renders the task list and appropriate empty state.
+       */
+      const renderTasks = () => {
+        const visibleTasks = getVisibleTasks();
+        taskListEl.innerHTML = "";
+
+        if (tasks.length === 0) {
+          emptyStateEl.textContent = "No tasks yet. Add a study task above to get started!";
+          emptyStateEl.hidden = false;
+          return;
+        }
+
+        if (visibleTasks.length === 0) {
+          emptyStateEl.textContent = `No tasks match "${searchQuery.trim()}".`;
+          emptyStateEl.hidden = false;
+          return;
+        }
+
+        emptyStateEl.hidden = true;
+
+        const fragment = document.createDocumentFragment();
+
+        visibleTasks.forEach((task) => {
+          const listItem = document.createElement("li");
+          listItem.className = task.completed ? "task-item completed" : "task-item";
+          listItem.dataset.id = task.id;
+
+          const leftWrapper = document.createElement("div");
+          leftWrapper.className = "task-left";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.className = "task-checkbox";
+          checkbox.checked = task.completed;
+          checkbox.dataset.action = "toggle";
+          checkbox.setAttribute("aria-label", `Mark "${task.title}" as completed`);
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "task-title";
+          titleSpan.textContent = task.title;
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.type = "button";
+          deleteBtn.className = "delete-btn";
+          deleteBtn.dataset.action = "delete";
+          deleteBtn.textContent = "Delete";
+
+          leftWrapper.appendChild(checkbox);
+          leftWrapper.appendChild(titleSpan);
+          listItem.appendChild(leftWrapper);
+          listItem.appendChild(deleteBtn);
+          fragment.appendChild(listItem);
+        });
+
+        taskListEl.appendChild(fragment);
+      };
+
+      // ------------------------------------------------------------
+      // 3. Task Operations
+      // ------------------------------------------------------------
+      const handleAddTask = async (event) => {
+        event.preventDefault();
+
+        // Prevent duplicate submissions while an operation is already running
+        if (isBusy) {
+          return;
+        }
+
+        const trimmedTitle = taskTitleInputEl.value.trim();
+        if (trimmedTitle === "") {
+          showError("Please enter a task title before adding.");
+          taskTitleInputEl.focus();
+          return;
+        }
+
+        clearError();
+        setLoading(true, "Adding task...");
+
+        try {
+          await wait(250);
+
+          const newTask = {
+            id: generateMockTaskId(),
+            title: trimmedTitle,
+            completed: false,
+          };
+
+          tasks = [...tasks, newTask];
+          taskTitleInputEl.value = "";
+          renderTasks();
+        } catch (error) {
+          showError(`Failed to add task: ${error.message}`);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const handleToggleTask = (taskId) => {
+        const targetTask = tasks.find((task) => task.id === taskId);
+        if (!targetTask) {
+          showError("Unable to toggle task: task not found.");
+          return;
+        }
+
+        clearError();
+        tasks = tasks.map((task) =>
+          task.id === taskId ? { ...task, completed: !task.completed } : task
+        );
+        renderTasks();
+      };
+
+      const handleDeleteTask = async (taskId) => {
+        if (isBusy) {
+          return;
+        }
+
+        const exists = tasks.some((task) => task.id === taskId);
+        if (!exists) {
+          showError("Unable to delete task: task not found.");
+          return;
+        }
+
+        clearError();
+        setLoading(true, "Deleting task...");
+
+        try {
+          await wait(200);
+          tasks = tasks.filter((task) => task.id !== taskId);
+          renderTasks();
+        } catch (error) {
+          showError(`Failed to delete task: ${error.message}`);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // ------------------------------------------------------------
+      // 4. Event Listeners (Single Delegated Click Listener on List)
+      // ------------------------------------------------------------
+      addTaskFormEl.addEventListener("submit", handleAddTask);
+
+      searchInputEl.addEventListener("input", (event) => {
+        searchQuery = event.target.value;
+        renderTasks();
+      });
+
+      // Event Delegation: attach ONE click listener to the parent <ul> element.
+      // Works for initial tasks and all dynamically added tasks via closest() and data attributes.
+      taskListEl.addEventListener("click", (event) => {
+        const actionEl = event.target.closest("[data-action]");
+        if (!actionEl || !taskListEl.contains(actionEl)) {
+          return;
+        }
+
+        const taskItemEl = actionEl.closest("[data-id]");
+        if (!taskItemEl) {
+          return;
+        }
+
+        const taskId = taskItemEl.dataset.id;
+        const action = actionEl.dataset.action;
+
+        if (action === "toggle") {
+          handleToggleTask(taskId);
+        } else if (action === "delete") {
+          handleDeleteTask(taskId);
+        }
+      });
+
+      // Initial render of mock tasks
+      renderTasks();
+    })();
+  </script>
+</body>
+</html>
