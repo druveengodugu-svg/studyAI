@@ -26,8 +26,27 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-// 3. Configure CORS and JSON body parsing
-app.use(cors());
+// 3. Configure CORS for the React frontend origin and JSON body parsing
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow same-origin / server-to-server / Postman requests with no Origin header
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const corsError = new Error("Not allowed by CORS");
+      corsError.status = 403;
+      return callback(corsError);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 app.use(express.json());
 
 // 4. Register request logger before routes

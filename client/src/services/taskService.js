@@ -1,110 +1,14 @@
 // ============================================================
-// StudyAI - Day 9: Task Service (Mock API + Day 5 API Client Compatibility)
+// StudyAI - Day 15: Task, Subject & Analytics API Service (ES Module)
+// Connects to Express /api/tasks, /api/subjects, and /api/stats endpoints.
 // ============================================================
 
 import { apiClient, API_BASE_URL } from "./api.js";
 
 const TASKS_ENDPOINT = "/tasks";
-const TASKS_STORAGE_KEY = "studyai_tasks";
-const MOCK_DELAY_MS = 250;
+const SUBJECTS_ENDPOINT = "/subjects";
+const STATS_ENDPOINT = "/stats/dashboard";
 
-// Capture initial fetch reference so Day 5 mocked-fetch tests route via apiClient
-const INITIAL_FETCH = typeof globalThis.fetch === "function" ? globalThis.fetch : null;
-const isFetchMocked = () =>
-  typeof globalThis.fetch === "function" && globalThis.fetch !== INITIAL_FETCH;
-
-// Initial mock dataset used only when no persisted tasks exist yet
-const INITIAL_MOCK_TASKS = [
-  {
-    id: "task-001",
-    title: "Practice JavaScript Array Methods",
-    subject: "JavaScript",
-    priority: "High",
-    status: "Pending",
-  },
-  {
-    id: "task-002",
-    title: "Build Reusable React Components",
-    subject: "React",
-    priority: "High",
-    status: "In-Progress",
-  },
-  {
-    id: "task-003",
-    title: "Review Node.js Event Loop",
-    subject: "Node.js",
-    priority: "Medium",
-    status: "Completed",
-  },
-  {
-    id: "task-004",
-    title: "Complete ES6 Modules Quiz",
-    subject: "JavaScript",
-    priority: "Low",
-    status: "Completed",
-  },
-];
-
-// Fallback in-memory store for environments without localStorage (e.g., Node.js)
-let inMemoryFallbackStore = null;
-
-const simulateNetworkDelay = (ms = MOCK_DELAY_MS) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-
-const generateTaskId = () => {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-};
-
-const readMockStore = () => {
-  try {
-    if (
-      typeof globalThis.localStorage !== "undefined" &&
-      typeof globalThis.localStorage.getItem === "function"
-    ) {
-      const raw = globalThis.localStorage.getItem(TASKS_STORAGE_KEY);
-      if (raw === null) {
-        const seeded = INITIAL_MOCK_TASKS.map((t) => ({ ...t }));
-        globalThis.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(seeded));
-        return seeded;
-      }
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.map((t) => ({ ...t })) : [];
-    }
-  } catch {
-    // Fall back to in-memory store if localStorage is corrupted or blocked
-  }
-
-  if (inMemoryFallbackStore === null) {
-    inMemoryFallbackStore = INITIAL_MOCK_TASKS.map((t) => ({ ...t }));
-  }
-  return inMemoryFallbackStore.map((t) => ({ ...t }));
-};
-
-const writeMockStore = (tasks) => {
-  const cloned = tasks.map((t) => ({ ...t }));
-  try {
-    if (
-      typeof globalThis.localStorage !== "undefined" &&
-      typeof globalThis.localStorage.setItem === "function"
-    ) {
-      globalThis.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(cloned));
-      return;
-    }
-  } catch {
-    // Fall back to in-memory store if localStorage is unavailable
-  }
-  inMemoryFallbackStore = cloned;
-};
-
-/**
- * Validates that a task identifier is a non-empty string or number.
- * @param {string|number} id - Task ID.
- */
 const validateTaskId = (id) => {
   if (
     id === undefined ||
@@ -116,10 +20,6 @@ const validateTaskId = (id) => {
   }
 };
 
-/**
- * Validates that a task payload is a non-null plain object.
- * @param {Object} data - Task data object.
- */
 const validateTaskPayload = (data) => {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new TypeError("Invalid task payload: expected a plain object.");
@@ -127,56 +27,128 @@ const validateTaskPayload = (data) => {
 };
 
 /**
- * Fetches all tasks from the mock store (or REST API via apiClient when fetch is mocked/configured).
- * @param {Object} [options={}] - Optional request overrides.
- * @returns {Promise<Array<Object>>} Array of task objects.
+ * Normalizes outgoing task status/priority fields to lowercase to match backend enums.
  */
-const getTasks = async (options = {}) => {
-  if (options.useApiClient || isFetchMocked()) {
-    return apiClient(TASKS_ENDPOINT, {
-      baseUrl: API_BASE_URL,
-      ...options,
-      method: "GET",
-    });
+const normalizeOutgoingTaskPayload = (data) => {
+  const payload = { ...data };
+
+  if (typeof payload.title === "string") {
+    payload.title = payload.title.trim();
+  }
+  if (typeof payload.subject === "string") {
+    payload.subject = payload.subject.trim();
+  }
+  if (typeof payload.status === "string") {
+    payload.status = payload.status.trim().toLowerCase();
+  }
+  if (typeof payload.priority === "string") {
+    payload.priority = payload.priority.trim().toLowerCase();
+  }
+  if (payload.dueDate === "" || payload.dueDate === null) {
+    delete payload.dueDate;
   }
 
-  await simulateNetworkDelay();
-  return readMockStore();
+  return payload;
 };
 
 /**
- * Fetches a single task by ID from the mock store (or REST API when configured).
- * @param {string|number} id - Target task ID.
- * @param {Object} [options={}] - Optional request overrides.
- * @returns {Promise<Object>} Matching task object.
+ * Builds URL query string from task filter/sort/pagination parameters.
+ */
+const buildTasksEndpoint = (params = {}) => {
+  const searchParams = new URLSearchParams();
+
+  const {
+    status,
+    priority,
+    subject,
+    subjectId,
+    search,
+    startDate,
+    endDate,
+    sort,
+    order,
+    page,
+    limit,
+  } = params;
+
+  if (status && status !== "All") {
+    searchParams.set("status", String(status).toLowerCase());
+  }
+  if (priority && priority !== "All") {
+    searchParams.set("priority", String(priority).toLowerCase());
+  }
+  if (subject) searchParams.set("subject", subject);
+  if (subjectId) searchParams.set("subjectId", subjectId);
+  if (search && search.trim() !== "") searchParams.set("search", search.trim());
+  if (startDate) searchParams.set("startDate", startDate);
+  if (endDate) searchParams.set("endDate", endDate);
+  if (sort) searchParams.set("sort", sort);
+  if (order) searchParams.set("order", order);
+  if (page !== undefined) searchParams.set("page", String(page));
+  if (limit !== undefined) searchParams.set("limit", String(limit));
+
+  const queryString = searchParams.toString();
+  return queryString ? `${TASKS_ENDPOINT}?${queryString}` : TASKS_ENDPOINT;
+};
+
+/**
+ * Fetches tasks along with pagination metadata from GET /api/tasks.
+ */
+const getTasksPaginated = async (params = {}, options = {}) => {
+  const endpoint = buildTasksEndpoint(params);
+  const response = await apiClient(endpoint, {
+    baseUrl: API_BASE_URL,
+    ...options,
+    method: "GET",
+  });
+
+  if (Array.isArray(response)) {
+    return { tasks: response, pagination: null };
+  }
+
+  return {
+    tasks: Array.isArray(response?.data) ? response.data : [],
+    pagination: response?.pagination ?? null,
+  };
+};
+
+/**
+ * Fetches all tasks as an array from GET /api/tasks.
+ */
+const getTasks = async (params = {}, options = {}) => {
+  // Support calling getTasks(options) when first arg looks like apiClient options
+  const isOptionsOnly =
+    params &&
+    typeof params === "object" &&
+    ("headers" in params || "baseUrl" in params || "token" in params);
+
+  const queryParams = isOptionsOnly ? {} : params;
+  const requestOptions = isOptionsOnly ? params : options;
+
+  const { tasks } = await getTasksPaginated(queryParams, requestOptions);
+  return tasks;
+};
+
+/**
+ * Fetches a single task by ID via GET /api/tasks/:id.
  */
 const getTaskById = async (id, options = {}) => {
   validateTaskId(id);
 
-  if (options.useApiClient || isFetchMocked()) {
-    return apiClient(`${TASKS_ENDPOINT}/${encodeURIComponent(String(id))}`, {
+  const response = await apiClient(
+    `${TASKS_ENDPOINT}/${encodeURIComponent(String(id))}`,
+    {
       baseUrl: API_BASE_URL,
       ...options,
       method: "GET",
-    });
-  }
+    }
+  );
 
-  await simulateNetworkDelay();
-  const tasks = readMockStore();
-  const foundTask = tasks.find((task) => String(task.id) === String(id));
-
-  if (!foundTask) {
-    throw new Error(`Task not found (ID: ${id}).`);
-  }
-
-  return { ...foundTask };
+  return response?.data ?? response;
 };
 
 /**
- * Validates and creates a new task in the mock store (or sends POST via apiClient).
- * @param {Object} data - New task data (must include a non-empty title).
- * @param {Object} [options={}] - Optional request overrides.
- * @returns {Promise<Object>} Newly created task.
+ * Creates a new task via POST /api/tasks.
  */
 const createTask = async (data, options = {}) => {
   validateTaskPayload(data);
@@ -185,35 +157,20 @@ const createTask = async (data, options = {}) => {
     throw new Error("Invalid task data: title is required and cannot be empty.");
   }
 
-  if (options.useApiClient || isFetchMocked()) {
-    return apiClient(TASKS_ENDPOINT, {
-      baseUrl: API_BASE_URL,
-      ...options,
-      method: "POST",
-      body: data,
-    });
-  }
+  const normalizedBody = normalizeOutgoingTaskPayload(data);
 
-  await simulateNetworkDelay();
-  const tasks = readMockStore();
-  const newTask = {
-    id: generateTaskId(),
-    title: data.title.trim(),
-    subject: typeof data.subject === "string" && data.subject.trim() !== "" ? data.subject.trim() : "General",
-    priority: data.priority || "Medium",
-    status: data.status || "Pending",
-  };
+  const response = await apiClient(TASKS_ENDPOINT, {
+    baseUrl: API_BASE_URL,
+    ...options,
+    method: "POST",
+    body: normalizedBody,
+  });
 
-  writeMockStore([...tasks, newTask]);
-  return { ...newTask };
+  return response?.data ?? response;
 };
 
 /**
- * Updates an existing task immutably by ID in the mock store (or sends PATCH/PUT via apiClient).
- * @param {string|number} id - Target task ID.
- * @param {Object} data - Fields to update.
- * @param {Object} [options={}] - Optional request overrides.
- * @returns {Promise<Object>} Updated task object.
+ * Updates an existing task by ID via PUT /api/tasks/:id (or custom method override).
  */
 const updateTask = async (id, data, options = {}) => {
   validateTaskId(id);
@@ -223,76 +180,86 @@ const updateTask = async (id, data, options = {}) => {
     throw new Error("Invalid update data: at least one property must be provided.");
   }
 
-  if (options.useApiClient || isFetchMocked()) {
-    const method = options.method === "PUT" ? "PUT" : "PATCH";
-    return apiClient(`${TASKS_ENDPOINT}/${encodeURIComponent(String(id))}`, {
+  const normalizedBody = normalizeOutgoingTaskPayload(data);
+  const method = options.method ? String(options.method).toUpperCase() : "PUT";
+
+  const response = await apiClient(
+    `${TASKS_ENDPOINT}/${encodeURIComponent(String(id))}`,
+    {
       baseUrl: API_BASE_URL,
       ...options,
       method,
-      body: data,
-    });
-  }
-
-  await simulateNetworkDelay();
-  const tasks = readMockStore();
-  const targetTask = tasks.find((task) => String(task.id) === String(id));
-
-  if (!targetTask) {
-    throw new Error(`Task not found (ID: ${id}).`);
-  }
-
-  const updatedTask = {
-    ...targetTask,
-    ...data,
-    id: targetTask.id,
-  };
-
-  const nextTasks = tasks.map((task) =>
-    String(task.id) === String(id) ? updatedTask : task
+      body: normalizedBody,
+    }
   );
-  writeMockStore(nextTasks);
 
-  return { ...updatedTask };
+  return response?.data ?? response;
 };
 
 /**
- * Deletes a task by ID from the mock store (or sends DELETE via apiClient).
- * @param {string|number} id - Target task ID.
- * @param {Object} [options={}] - Optional request overrides.
- * @returns {Promise<Object|null>} Deleted task confirmation (or null for HTTP 204).
+ * Deletes a task by ID via DELETE /api/tasks/:id.
  */
 const deleteTask = async (id, options = {}) => {
   validateTaskId(id);
 
-  if (options.useApiClient || isFetchMocked()) {
-    return apiClient(`${TASKS_ENDPOINT}/${encodeURIComponent(String(id))}`, {
-      baseUrl: API_BASE_URL,
-      ...options,
-      method: "DELETE",
-    });
-  }
+  return apiClient(`${TASKS_ENDPOINT}/${encodeURIComponent(String(id))}`, {
+    baseUrl: API_BASE_URL,
+    ...options,
+    method: "DELETE",
+  });
+};
 
-  await simulateNetworkDelay();
-  const tasks = readMockStore();
-  const targetTask = tasks.find((task) => String(task.id) === String(id));
+/**
+ * Fetches dashboard statistics via GET /api/stats/dashboard.
+ */
+const getDashboardStats = async (options = {}) => {
+  const response = await apiClient(STATS_ENDPOINT, {
+    baseUrl: API_BASE_URL,
+    ...options,
+    method: "GET",
+  });
 
-  if (!targetTask) {
-    throw new Error(`Task not found (ID: ${id}).`);
-  }
+  return response?.data ?? response;
+};
 
-  const nextTasks = tasks.filter((task) => String(task.id) !== String(id));
-  writeMockStore(nextTasks);
+/**
+ * Fetches the authenticated user's subjects via GET /api/subjects.
+ */
+const getSubjects = async (options = {}) => {
+  const response = await apiClient(SUBJECTS_ENDPOINT, {
+    baseUrl: API_BASE_URL,
+    ...options,
+    method: "GET",
+  });
 
-  return { deleted: true, task: { ...targetTask } };
+  return Array.isArray(response?.data) ? response.data : [];
+};
+
+/**
+ * Creates a subject via POST /api/subjects.
+ */
+const createSubject = async (data, options = {}) => {
+  const response = await apiClient(SUBJECTS_ENDPOINT, {
+    baseUrl: API_BASE_URL,
+    ...options,
+    method: "POST",
+    body: data,
+  });
+
+  return response?.data ?? response;
 };
 
 export {
   TASKS_ENDPOINT,
-  TASKS_STORAGE_KEY,
-  INITIAL_MOCK_TASKS,
+  SUBJECTS_ENDPOINT,
+  STATS_ENDPOINT,
   getTasks,
+  getTasksPaginated,
   getTaskById,
   createTask,
   updateTask,
   deleteTask,
+  getDashboardStats,
+  getSubjects,
+  createSubject,
 };

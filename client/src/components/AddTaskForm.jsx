@@ -7,8 +7,6 @@ const MAX_TITLE_LENGTH = 100;
 /**
  * Validates task form fields and returns per-field error messages.
  * Shared by AddTaskForm and EditTaskForm to avoid duplicating rules.
- * @param {Object} fields - Task field values.
- * @returns {{ errors: Object, isValid: boolean, trimmedTitle: string, trimmedSubject: string }}
  */
 const validateTaskFields = ({ title = "", subject = "", priority = "Medium", status }) => {
   const trimmedTitle = title.trim();
@@ -51,11 +49,15 @@ const AddTaskForm = ({ onAddTask }) => {
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [priority, setPriority] = useState("Medium");
+  const [dueDate, setDueDate] = useState("");
   const [errors, setErrors] = useState({ title: "", subject: "", priority: "" });
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleTitleChange = (event) => {
     const nextTitle = event.target.value;
     setTitle(nextTitle);
+    setSubmitError("");
 
     if (errors.title) {
       const trimmed = nextTitle.trim();
@@ -73,6 +75,7 @@ const AddTaskForm = ({ onAddTask }) => {
   const handleSubjectChange = (event) => {
     const nextSubject = event.target.value;
     setSubject(nextSubject);
+    setSubmitError("");
 
     if (errors.subject && nextSubject.trim() !== "") {
       setErrors((prev) => ({ ...prev, subject: "" }));
@@ -82,14 +85,18 @@ const AddTaskForm = ({ onAddTask }) => {
   const handlePriorityChange = (event) => {
     const nextPriority = event.target.value;
     setPriority(nextPriority);
+    setSubmitError("");
 
     if (errors.priority && VALID_PRIORITIES.includes(nextPriority)) {
       setErrors((prev) => ({ ...prev, priority: "" }));
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
 
     const {
       errors: validationErrors,
@@ -107,25 +114,42 @@ const AddTaskForm = ({ onAddTask }) => {
       return;
     }
 
-    onAddTask({
-      title: trimmedTitle,
-      subject: trimmedSubject,
-      priority,
-    });
+    setSubmitting(true);
+    setSubmitError("");
 
-    // Clear inputs and errors after successful submission
-    setTitle("");
-    setSubject("");
-    setPriority("Medium");
-    setErrors({ title: "", subject: "", priority: "" });
+    try {
+      await onAddTask({
+        title: trimmedTitle,
+        subject: trimmedSubject,
+        priority,
+        ...(dueDate ? { dueDate } : {}),
+      });
+
+      // Clear inputs and errors after successful creation
+      setTitle("");
+      setSubject("");
+      setPriority("Medium");
+      setDueDate("");
+      setErrors({ title: "", subject: "", priority: "" });
+    } catch (err) {
+      setSubmitError(err?.serverMessage || err?.message || "Failed to add task.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <section className="add-task-section" aria-label="Add new task">
       <h2 className="section-title">Add New Study Task</h2>
 
+      {submitError ? (
+        <p className="auth-error-banner" role="alert">
+          {submitError}
+        </p>
+      ) : null}
+
       <form className="add-task-form" onSubmit={handleSubmit} noValidate>
-        <div className="form-row">
+        <div className="form-row edit-form-row">
           <div className="form-field">
             <label htmlFor="task-title">Title</label>
             <input
@@ -133,6 +157,7 @@ const AddTaskForm = ({ onAddTask }) => {
               type="text"
               placeholder="Enter task title"
               value={title}
+              disabled={submitting}
               onChange={handleTitleChange}
               aria-invalid={errors.title !== ""}
             />
@@ -150,6 +175,7 @@ const AddTaskForm = ({ onAddTask }) => {
               type="text"
               placeholder="Enter subject"
               value={subject}
+              disabled={submitting}
               onChange={handleSubjectChange}
               aria-invalid={errors.subject !== ""}
             />
@@ -165,6 +191,7 @@ const AddTaskForm = ({ onAddTask }) => {
             <select
               id="task-priority"
               value={priority}
+              disabled={submitting}
               onChange={handlePriorityChange}
               aria-invalid={errors.priority !== ""}
             >
@@ -180,10 +207,21 @@ const AddTaskForm = ({ onAddTask }) => {
               </p>
             ) : null}
           </div>
+
+          <div className="form-field">
+            <label htmlFor="task-due-date">Due Date (optional)</label>
+            <input
+              id="task-due-date"
+              type="date"
+              value={dueDate}
+              disabled={submitting}
+              onChange={(event) => setDueDate(event.target.value)}
+            />
+          </div>
         </div>
 
-        <button type="submit" className="submit-btn">
-          Add Task
+        <button type="submit" className="submit-btn" disabled={submitting}>
+          {submitting ? "Adding..." : "Add Task"}
         </button>
       </form>
     </section>

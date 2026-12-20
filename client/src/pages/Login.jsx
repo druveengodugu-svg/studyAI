@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Login = () => {
-  const { login, loading } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -13,6 +13,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({ email: "", password: "" });
   const [authError, setAuthError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const redirectPath = location.state?.from?.pathname || "/dashboard";
 
@@ -38,6 +39,9 @@ const Login = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
 
     const trimmedEmail = email.trim();
     const nextErrors = { email: "", password: "" };
@@ -57,22 +61,26 @@ const Login = () => {
       return;
     }
 
-    const result = await login(trimmedEmail, password);
-    if (!result.success) {
-      setAuthError(result.error);
-      return;
-    }
+    setSubmitting(true);
+    setAuthError("");
 
-    navigate(redirectPath, { replace: true });
+    try {
+      const result = await login(trimmedEmail, password);
+      if (!result.success) {
+        setAuthError(result.error);
+        return;
+      }
+
+      navigate(redirectPath, { replace: true });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <section className="auth-card" aria-label="Login">
       <h2 className="section-title">Login to StudyAI</h2>
-      <p className="auth-hint">
-        Demo account: <strong>alice@example.com</strong> /{" "}
-        <strong>password123</strong>
-      </p>
+      <p className="auth-hint">Sign in with your StudyAI account to manage your tasks.</p>
 
       {authError ? (
         <p className="auth-error-banner" role="alert">
@@ -86,10 +94,11 @@ const Login = () => {
           <input
             id="login-email"
             type="email"
-            placeholder="alice@example.com"
+            placeholder="you@example.com"
             value={email}
             onChange={handleEmailChange}
             aria-invalid={errors.email !== ""}
+            disabled={submitting}
           />
           {errors.email ? (
             <p className="field-error" role="alert">
@@ -107,6 +116,7 @@ const Login = () => {
             value={password}
             onChange={handlePasswordChange}
             aria-invalid={errors.password !== ""}
+            disabled={submitting}
           />
           {errors.password ? (
             <p className="field-error" role="alert">
@@ -118,9 +128,9 @@ const Login = () => {
         <button
           type="submit"
           className="submit-btn full-width-btn"
-          disabled={loading}
+          disabled={submitting}
         >
-          {loading ? "Signing in..." : "Login"}
+          {submitting ? "Signing in..." : "Login"}
         </button>
       </form>
 

@@ -3,9 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
 
 const Register = () => {
-  const { register, loading } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
@@ -19,9 +20,14 @@ const Register = () => {
     confirmPassword: "",
   });
   const [authError, setAuthError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
+
     setAuthError("");
 
     const trimmedName = name.trim();
@@ -45,8 +51,8 @@ const Register = () => {
 
     if (password === "") {
       nextErrors.password = "Password is required.";
-    } else if (password.length < 6) {
-      nextErrors.password = "Password must be at least 6 characters.";
+    } else if (password.length < MIN_PASSWORD_LENGTH) {
+      nextErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
     }
 
     if (confirmPassword === "") {
@@ -65,26 +71,34 @@ const Register = () => {
       return;
     }
 
-    const result = await register({
-      name: trimmedName,
-      email: trimmedEmail,
-      password,
-    });
+    setSubmitting(true);
 
-    if (!result.success) {
-      setAuthError(result.error);
-      return;
+    try {
+      const result = await register({
+        name: trimmedName,
+        email: trimmedEmail,
+        password,
+      });
+
+      if (!result.success) {
+        setAuthError(result.error);
+        return;
+      }
+
+      if (result.authenticated) {
+        navigate("/dashboard", { replace: true });
+      } else {
+        navigate("/login", { replace: true });
+      }
+    } finally {
+      setSubmitting(false);
     }
-
-    navigate("/dashboard", { replace: true });
   };
 
   return (
     <section className="auth-card" aria-label="Register">
       <h2 className="section-title">Create a StudyAI Account</h2>
-      <p className="auth-hint">
-        Local mock authentication for practice — not production security.
-      </p>
+      <p className="auth-hint">Register to track your study tasks and progress.</p>
 
       {authError ? (
         <p className="auth-error-banner" role="alert">
@@ -100,6 +114,7 @@ const Register = () => {
             type="text"
             placeholder="Enter your name"
             value={name}
+            disabled={submitting}
             onChange={(e) => {
               setName(e.target.value);
               if (errors.name && e.target.value.trim() !== "") {
@@ -122,6 +137,7 @@ const Register = () => {
             type="email"
             placeholder="you@example.com"
             value={email}
+            disabled={submitting}
             onChange={(e) => {
               setEmail(e.target.value);
               if (errors.email && EMAIL_REGEX.test(e.target.value.trim())) {
@@ -142,11 +158,12 @@ const Register = () => {
           <input
             id="register-password"
             type="password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={password}
+            disabled={submitting}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (errors.password && e.target.value.length >= 6) {
+              if (errors.password && e.target.value.length >= MIN_PASSWORD_LENGTH) {
                 setErrors((prev) => ({ ...prev, password: "" }));
               }
             }}
@@ -166,6 +183,7 @@ const Register = () => {
             type="password"
             placeholder="Re-enter your password"
             value={confirmPassword}
+            disabled={submitting}
             onChange={(e) => {
               setConfirmPassword(e.target.value);
               if (errors.confirmPassword && e.target.value === password) {
@@ -184,9 +202,9 @@ const Register = () => {
         <button
           type="submit"
           className="submit-btn full-width-btn"
-          disabled={loading}
+          disabled={submitting}
         >
-          {loading ? "Creating account..." : "Register"}
+          {submitting ? "Creating account..." : "Register"}
         </button>
       </form>
 

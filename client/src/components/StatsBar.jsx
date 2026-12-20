@@ -6,11 +6,12 @@ const calculateTaskStats = (tasks) => {
   return tasks.reduce(
     (counts, task) => {
       counts.total += 1;
-      if (task?.status === "Pending") {
+      const status = String(task?.status ?? "").toLowerCase();
+      if (status === "pending") {
         counts.pending += 1;
-      } else if (task?.status === "In-Progress") {
+      } else if (status === "in-progress") {
         counts.inProgress += 1;
-      } else if (task?.status === "Completed") {
+      } else if (status === "completed") {
         counts.completed += 1;
       }
       return counts;
@@ -19,10 +20,34 @@ const calculateTaskStats = (tasks) => {
   );
 };
 
+const normalizeStatsInput = ({ tasks, providedStats }) => {
+  if (providedStats && typeof providedStats === "object") {
+    if (providedStats.tasksByStatus) {
+      return {
+        total: providedStats.totalTasks ?? 0,
+        pending: providedStats.tasksByStatus.pending ?? 0,
+        inProgress: providedStats.tasksByStatus["in-progress"] ?? 0,
+        completed: providedStats.tasksByStatus.completed ?? 0,
+      };
+    }
+
+    return {
+      total: providedStats.total ?? 0,
+      pending: providedStats.pending ?? 0,
+      inProgress: providedStats.inProgress ?? 0,
+      completed: providedStats.completed ?? 0,
+    };
+  }
+
+  if (Array.isArray(tasks)) {
+    return calculateTaskStats(tasks);
+  }
+
+  return { total: 0, pending: 0, inProgress: 0, completed: 0 };
+};
+
 const StatsBar = ({ tasks, stats: providedStats }) => {
-  const computedStats = Array.isArray(tasks)
-    ? calculateTaskStats(tasks)
-    : providedStats ?? { total: 0, pending: 0, inProgress: 0, completed: 0 };
+  const computedStats = normalizeStatsInput({ tasks, providedStats });
 
   return (
     <section className="stats-grid" aria-label="Task statistics">

@@ -1,13 +1,18 @@
 // ============================================================
-// StudyAI - Day 5: Reusable Fetch API Client (ES Module)
+// StudyAI - Day 15: Centralized Fetch API Client (ES Module)
 // ============================================================
 
-const API_BASE_URL = "http://localhost:3000/api";
+const API_BASE_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
+  "http://localhost:5000/api";
+
 const SUPPORTED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const AUTH_TOKEN_STORAGE_KEY = "studyai_auth_token";
 
 /**
  * Safely retrieves the bearer auth token from localStorage when available.
+ * Note: localStorage is convenient for this learning project, though HttpOnly cookies
+ * offer stronger XSS protection in production apps.
  * Never throws in environments where localStorage is absent or restricted.
  * @returns {string|null} Stored authentication token or null.
  */
@@ -26,19 +31,39 @@ const getStoredAuthToken = () => {
 };
 
 /**
+ * Safely stores the JWT bearer token in localStorage.
+ * @param {string|null} token - JWT token string, or null to remove.
+ */
+const setStoredAuthToken = (token) => {
+  try {
+    if (typeof globalThis.localStorage === "undefined") {
+      return;
+    }
+    if (token) {
+      globalThis.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      globalThis.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+};
+
+/**
+ * Safely removes the stored JWT bearer token from localStorage.
+ */
+const clearStoredAuthToken = () => {
+  setStoredAuthToken(null);
+};
+
+/**
  * Finds a header value case-insensitively inside a plain headers object.
- * @param {Object} headers - Headers object.
- * @param {string} targetName - Header name to match.
- * @returns {string|undefined} Existing key name if present.
  */
 const findHeaderKey = (headers, targetName) =>
   Object.keys(headers).find((key) => key.toLowerCase() === targetName.toLowerCase());
 
 /**
  * Resolves a full request URL from a base URL and relative or absolute endpoint.
- * @param {string} baseUrl - Base API URL.
- * @param {string} endpoint - Endpoint path or full URL.
- * @returns {string} Full request URL.
  */
 const buildRequestUrl = (baseUrl, endpoint) => {
   if (/^https?:\/\//i.test(endpoint)) {
@@ -57,11 +82,6 @@ const buildRequestUrl = (baseUrl, endpoint) => {
  *
  * @param {string} endpoint - API endpoint path (e.g., "/tasks") or full URL.
  * @param {Object} [options={}] - Request configuration options.
- * @param {string} [options.method="GET"] - HTTP method.
- * @param {Object} [options.headers] - Custom request headers.
- * @param {*} [options.body] - Request payload (objects are serialized to JSON).
- * @param {string} [options.token] - Optional explicit Bearer token override.
- * @param {string} [options.baseUrl=API_BASE_URL] - Optional API base URL override.
  * @returns {Promise<*>} Parsed response data (or null for 204/empty responses).
  */
 const apiClient = async (endpoint, options = {}) => {
@@ -169,7 +189,6 @@ const apiClient = async (endpoint, options = {}) => {
       try {
         parsedData = JSON.parse(rawText);
       } catch (jsonError) {
-        // On non-OK responses or plain-text responses, preserve rawText instead of crashing
         if (response.ok && expectsJson) {
           const parseError = new Error(
             `Invalid JSON response from ${normalizedMethod} ${requestUrl}: ${jsonError.message}`
@@ -192,6 +211,7 @@ const apiClient = async (endpoint, options = {}) => {
 
     const httpError = new Error(`HTTP ${response.status}: ${serverMessage}`);
     httpError.status = response.status;
+    httpError.serverMessage = serverMessage;
     httpError.data = parsedData;
     throw httpError;
   }
@@ -199,4 +219,11 @@ const apiClient = async (endpoint, options = {}) => {
   return parsedData;
 };
 
-export { API_BASE_URL, AUTH_TOKEN_STORAGE_KEY, apiClient };
+export {
+  API_BASE_URL,
+  AUTH_TOKEN_STORAGE_KEY,
+  getStoredAuthToken,
+  setStoredAuthToken,
+  clearStoredAuthToken,
+  apiClient,
+};

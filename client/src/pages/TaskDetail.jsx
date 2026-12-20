@@ -1,12 +1,13 @@
 import { useNavigate, useParams } from "react-router-dom";
 import useFetch from "../hooks/useFetch.js";
-import { getTaskById } from "../services/taskService.js";
+import { useTasks } from "../context/TaskContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 
 const TaskDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { getTaskById } = useTasks();
 
   const { data: task, loading, error, refetch } = useFetch(
     () => getTaskById(id),
@@ -46,13 +47,15 @@ const TaskDetail = () => {
     );
   }
 
-  const normalizedPriority = (task.priority || "Medium").toLowerCase();
+  const normalizedPriority = (task.priority || "medium").toLowerCase();
   let priorityBadgeClass = "badge badge-medium";
   if (normalizedPriority === "high") {
     priorityBadgeClass = "badge badge-high";
   } else if (normalizedPriority === "low") {
     priorityBadgeClass = "badge badge-low";
   }
+
+  const displaySubject = task.subjectDetails?.name || task.subject;
 
   return (
     <section className="detail-card" aria-label="Task details">
@@ -64,7 +67,7 @@ const TaskDetail = () => {
       <dl className="detail-list">
         <div className="detail-row">
           <dt>Task ID</dt>
-          <dd>{task.id}</dd>
+          <dd>{task.id ?? task._id}</dd>
         </div>
         <div className="detail-row">
           <dt>Title</dt>
@@ -72,7 +75,7 @@ const TaskDetail = () => {
         </div>
         <div className="detail-row">
           <dt>Subject</dt>
-          <dd>{task.subject}</dd>
+          <dd>{displaySubject}</dd>
         </div>
         <div className="detail-row">
           <dt>Priority</dt>
@@ -84,6 +87,12 @@ const TaskDetail = () => {
             <span className="status-pill">{task.status}</span>
           </dd>
         </div>
+        {task.dueDate ? (
+          <div className="detail-row">
+            <dt>Due Date</dt>
+            <dd>{task.dueDate}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <button

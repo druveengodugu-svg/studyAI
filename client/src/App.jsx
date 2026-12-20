@@ -1,13 +1,24 @@
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext.jsx";
+import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import { TaskProvider } from "./context/TaskContext.jsx";
 import Header from "./components/Header.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import Home from "./pages/Home.jsx";
+import GuestRoute from "./components/GuestRoute.jsx";
+import LoadingSpinner from "./components/LoadingSpinner.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import TaskDetail from "./pages/TaskDetail.jsx";
+
+const RootRedirect = () => {
+  const { isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return <LoadingSpinner message="Checking authentication..." />;
+  }
+
+  return <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />;
+};
 
 const NotFound = () => {
   return (
@@ -33,9 +44,23 @@ const App = () => {
 
             <main className="main-content">
               <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
+                <Route path="/" element={<RootRedirect />} />
+                <Route
+                  path="/login"
+                  element={
+                    <GuestRoute>
+                      <Login />
+                    </GuestRoute>
+                  }
+                />
+                <Route
+                  path="/register"
+                  element={
+                    <GuestRoute>
+                      <Register />
+                    </GuestRoute>
+                  }
+                />
                 <Route
                   path="/dashboard"
                   element={

@@ -6,30 +6,43 @@ import {
   validateTaskFields,
 } from "./AddTaskForm.jsx";
 
+const normalizeOptionLabel = (value, allowedList, fallback) => {
+  const lower = String(value ?? "").trim().toLowerCase();
+  return allowedList.find((item) => item.toLowerCase() === lower) ?? fallback;
+};
+
 const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
   const [title, setTitle] = useState(task?.title ?? "");
   const [subject, setSubject] = useState(task?.subject ?? "");
-  const [priority, setPriority] = useState(task?.priority ?? "Medium");
-  const [status, setStatus] = useState(task?.status ?? "Pending");
+  const [priority, setPriority] = useState(() =>
+    normalizeOptionLabel(task?.priority, VALID_PRIORITIES, "Medium")
+  );
+  const [status, setStatus] = useState(() =>
+    normalizeOptionLabel(task?.status, VALID_STATUSES, "Pending")
+  );
   const [errors, setErrors] = useState({
     title: "",
     subject: "",
     priority: "",
     status: "",
   });
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   // Sync controlled fields if the user selects a different task to edit
   useEffect(() => {
     setTitle(task?.title ?? "");
     setSubject(task?.subject ?? "");
-    setPriority(task?.priority ?? "Medium");
-    setStatus(task?.status ?? "Pending");
+    setPriority(normalizeOptionLabel(task?.priority, VALID_PRIORITIES, "Medium"));
+    setStatus(normalizeOptionLabel(task?.status, VALID_STATUSES, "Pending"));
     setErrors({ title: "", subject: "", priority: "", status: "" });
+    setSubmitError("");
   }, [task]);
 
   const handleTitleChange = (event) => {
     const nextTitle = event.target.value;
     setTitle(nextTitle);
+    setSubmitError("");
 
     if (errors.title) {
       const trimmed = nextTitle.trim();
@@ -47,6 +60,7 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
   const handleSubjectChange = (event) => {
     const nextSubject = event.target.value;
     setSubject(nextSubject);
+    setSubmitError("");
 
     if (errors.subject && nextSubject.trim() !== "") {
       setErrors((prev) => ({ ...prev, subject: "" }));
@@ -56,6 +70,7 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
   const handlePriorityChange = (event) => {
     const nextPriority = event.target.value;
     setPriority(nextPriority);
+    setSubmitError("");
 
     if (errors.priority && VALID_PRIORITIES.includes(nextPriority)) {
       setErrors((prev) => ({ ...prev, priority: "" }));
@@ -65,14 +80,18 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
   const handleStatusChange = (event) => {
     const nextStatus = event.target.value;
     setStatus(nextStatus);
+    setSubmitError("");
 
     if (errors.status && VALID_STATUSES.includes(nextStatus)) {
       setErrors((prev) => ({ ...prev, status: "" }));
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
 
     const {
       errors: validationErrors,
@@ -86,19 +105,33 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
       return;
     }
 
-    // Preserve task ID and all existing properties immutably
-    onUpdateTask({
-      ...task,
-      title: trimmedTitle,
-      subject: trimmedSubject,
-      priority,
-      status,
-    });
+    setSubmitting(true);
+    setSubmitError("");
+
+    try {
+      await onUpdateTask({
+        id: task.id ?? task._id,
+        title: trimmedTitle,
+        subject: trimmedSubject,
+        priority,
+        status,
+      });
+    } catch (err) {
+      setSubmitError(err?.serverMessage || err?.message || "Failed to update task.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <section className="edit-task-section" aria-label="Edit task">
       <h2 className="section-title">Edit Study Task</h2>
+
+      {submitError ? (
+        <p className="auth-error-banner" role="alert">
+          {submitError}
+        </p>
+      ) : null}
 
       <form className="edit-task-form" onSubmit={handleSubmit} noValidate>
         <div className="form-row edit-form-row">
@@ -108,6 +141,7 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
               id="edit-task-title"
               type="text"
               value={title}
+              disabled={submitting}
               onChange={handleTitleChange}
               aria-invalid={errors.title !== ""}
             />
@@ -124,6 +158,7 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
               id="edit-task-subject"
               type="text"
               value={subject}
+              disabled={submitting}
               onChange={handleSubjectChange}
               aria-invalid={errors.subject !== ""}
             />
@@ -139,6 +174,7 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
             <select
               id="edit-task-priority"
               value={priority}
+              disabled={submitting}
               onChange={handlePriorityChange}
               aria-invalid={errors.priority !== ""}
             >
@@ -160,6 +196,7 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
             <select
               id="edit-task-status"
               value={status}
+              disabled={submitting}
               onChange={handleStatusChange}
               aria-invalid={errors.status !== ""}
             >
@@ -178,10 +215,15 @@ const EditTaskForm = ({ task, onUpdateTask, onCancel }) => {
         </div>
 
         <div className="form-actions">
-          <button type="submit" className="submit-btn">
-            Save Changes
+          <button type="submit" className="submit-btn" disabled={submitting}>
+            {submitting ? "Saving..." : "Save Changes"}
           </button>
-          <button type="button" className="cancel-btn" onClick={onCancel}>
+          <button
+            type="button"
+            className="cancel-btn"
+            onClick={onCancel}
+            disabled={submitting}
+          >
             Cancel
           </button>
         </div>

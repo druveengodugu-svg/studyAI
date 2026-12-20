@@ -4,7 +4,7 @@
 // ============================================================
 
 import assert from "node:assert/strict";
-import { apiClient, AUTH_TOKEN_STORAGE_KEY } from "./api.js";
+import { API_BASE_URL, apiClient, AUTH_TOKEN_STORAGE_KEY } from "./api.js";
 import {
   getTasks,
   createTask,
@@ -78,7 +78,7 @@ const runDemo = async () => {
       });
     }
 
-    if (config.method === "PATCH") {
+    if (config.method === "PUT" || config.method === "PATCH") {
       const payload = JSON.parse(config.body);
       return createMockResponse({
         status: 200,
@@ -175,7 +175,7 @@ const runTests = async () => {
 
     const result = await getTasks();
     assert.equal(seenMethod, "GET");
-    assert.equal(seenUrl, "http://localhost:3000/api/tasks");
+    assert.equal(seenUrl, `${API_BASE_URL}/tasks`);
     assert.deepEqual(result, [{ id: "1", title: "Study" }]);
   });
 
@@ -209,8 +209,8 @@ const runTests = async () => {
       { method: "PUT", headers: { "content-type": "application/merge-patch+json" } }
     );
 
-    assert.equal(calls[0].config.method, "PATCH");
-    assert.equal(calls[0].url, "http://localhost:3000/api/tasks/task-001");
+    assert.equal(calls[0].config.method, "PUT");
+    assert.equal(calls[0].url, `${API_BASE_URL}/tasks/task-001`);
     assert.equal(calls[1].config.method, "PUT");
     assert.equal(calls[1].config.headers["content-type"], "application/merge-patch+json");
     assert.equal(calls[1].config.headers["Content-Type"], undefined);

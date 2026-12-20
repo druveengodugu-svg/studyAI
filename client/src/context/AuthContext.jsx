@@ -1,64 +1,118 @@
-import { createContext, useCallback, useContext, useState } from "react";
-import useLocalStorage from "../hooks/useLocalStorage.js";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { clearStoredAuthToken, getStoredAuthToken } from "../services/api.js";
 import * as authService from "../services/authService.js";
 
 const AuthContext = createContext(null);
 
+const formatApiErrorMessage = (error, fallbackMessage) => {
+  if (error?.serverMessage) {
+    return error.serverMessage;
+  }
+  if (error?.message) {
+    return error.message.replace(/^HTTP \d+:\s*/, "");
+  }
+  return fallbackMessage;
+};
+
 const AuthProvider = ({ children }) => {
-  const [user, setUser] = useLocalStorage(authService.AUTH_USER_STORAGE_KEY, null);
-  const [loading, setLoading] = useState(false);
+  const [token, setToken] = useState(() => getStoredAuthToken());
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(() => Boolean(getStoredAuthToken()));
 
-  const login = useCallback(
-    async (email, password) => {
-      setLoading(true);
-      try {
-        const authenticatedUser = await authService.login(email, password);
-        setUser(authenticatedUser);
-        return { success: true, user: authenticatedUser };
-      } catch (error) {
-        return {
-          success: false,
-          error: error?.message || "Invalid email or password.",
-        };
-      } finally {
-        setLoading(false);
-      }
-    },
-    [setUser]
-  );
+  // Restore authenticated session via GET /api/auth/me on initial mount
+  useEffect(() => {
+    let isCancelled = false;
 
-  const register = useCallback(
-    async (userData) => {
-      setLoading(true);
-      try {
-        const newUser = await authService.register(userData);
-        setUser(newUser);
-        return { success: true, user: newUser };
-      } catch (error) {
-        return {
-          success: false,
-          error: error?.message || "Registration failed.",
-        };
-      } finally {
-        setLoading(false);
+    const initializeAuth = async () => {
+      const existingToken = getStoredAuthToken();
+      if (!existingToken) {
+        if (!isCancelled) {
+          setToken(null);
+          setUser(null);
+          setLoading(false);
+        }
+        return;
       }
-    },
-    [setUser]
-  );
+
+      try {
+        const currentUser = await authService.getCurrentUser(existingToken);
+        if (!isCancelled) {
+          setToken(existingToken);
+          setUser(currentUser);
+        }
+      } catch {
+        // Clear invalid or expired JWT so protected routes redirect cleanly
+        clearStoredAuthToken();
+        if (!isCancelled) {
+          setToken(null);
+          setUser(null);
+        }
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    initializeAuth();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  const login = useCallback(async (email, password) => {
+    try {
+      const response = await authService.login(email, password);
+      const nextToken = response?.token ?? null;
+      const authenticatedUser = response?.user ?? null;
+
+      if (!nextToken || !authenticatedUser) {
+        throw new Error("Invalid authentication response from server.");
+      }
+
+      setToken(nextToken);
+      setUser(authenticatedUser);
+      return { success: true, user: authenticatedUser };
+    } catch (error) {
+      return {
+        success: false,
+        error: formatApiErrorMessage(error, "Invalid email or password."),
+      };
+    }
+  }, []);
+
+  const register = useCallback(async (userData) => {
+    try {
+      const response = await authService.register(userData);
+      const nextToken = response?.token ?? null;
+      const createdUser = response?.user ?? null;
+
+      if (nextToken && createdUser) {
+        setToken(nextToken);
+        setUser(createdUser);
+        return { success: true, authenticated: true, user: createdUser };
+      }
+
+      return { success: true, authenticated: false, user: createdUser };
+    } catch (error) {
+      return {
+        success: false,
+        error: formatApiErrorMessage(error, "Registration failed."),
+      };
+    }
+  }, []);
 
   const logout = useCallback(async () => {
-    setLoading(true);
-    try {
-      await authService.logout();
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [setUser]);
+    await authService.logout();
+    setToken(null);
+    setUser(null);
+  }, []);
 
   const value = {
     user,
-    isAuthenticated: Boolean(user),
+    token,
+    isAuthenticated: Boolean(token && user),
     loading,
     login,
     logout,
