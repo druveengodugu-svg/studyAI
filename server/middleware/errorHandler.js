@@ -1,5 +1,5 @@
 // ============================================================
-// StudyAI - Day 12: 404 & Global Error-Handling Middleware (ES Module)
+// StudyAI - Day 13: 404 & Global Error-Handling Middleware (ES Module)
 // ============================================================
 
 /**
@@ -14,14 +14,40 @@ const notFoundHandler = (req, res) => {
 
 /**
  * Global error-handling middleware registered after all routes and 404 handler.
- * Handles malformed JSON bodies (400), JWT errors (401), known HTTP errors (4xx),
- * and unexpected errors (500) without exposing secrets or stack traces.
+ * Handles malformed JSON, Mongoose validation/cast/duplicate-key errors, JWT errors,
+ * and unexpected server errors without exposing secrets, URIs, or stack traces.
  */
 const errorHandler = (err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
     return res.status(400).json({
       success: false,
       message: "Invalid JSON request body",
+    });
+  }
+
+  if (err?.name === "ValidationError") {
+    const messages = Object.values(err.errors || {}).map((e) => e.message);
+    return res.status(400).json({
+      success: false,
+      message: messages[0] || "Validation failed.",
+      ...(messages.length > 0 ? { errors: messages } : {}),
+    });
+  }
+
+  if (err?.name === "CastError") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid resource ID format.",
+    });
+  }
+
+  if (err?.code === 11000) {
+    const duplicateMessage = err?.keyPattern?.email
+      ? "Email is already registered."
+      : "Duplicate field value entered.";
+    return res.status(409).json({
+      success: false,
+      message: duplicateMessage,
     });
   }
 

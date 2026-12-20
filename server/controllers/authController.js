@@ -1,19 +1,17 @@
 // ============================================================
-// StudyAI - Day 12: Authentication Controller (ES Module)
+// StudyAI - Day 13: Authentication Controller with Mongoose (ES Module)
 // ============================================================
 
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { userDatabase } from "../data/userDatabase.js";
+import User from "../models/User.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
-const SALT_ROUNDS = 10;
 
 /**
  * Generates a signed JWT for the given user ID.
  * Fails safely if JWT_SECRET is missing from environment variables.
- * @param {string} userId - Authenticated user's ID.
+ * @param {string} userId - Authenticated user's MongoDB ObjectId string.
  * @returns {string} Signed JWT token.
  */
 const generateAuthToken = (userId) => {
@@ -29,7 +27,8 @@ const generateAuthToken = (userId) => {
 
 /**
  * POST /api/auth/register
- * Validates registration data, hashes password with bcryptjs, creates user, and returns a JWT.
+ * Validates registration input and creates a user via Mongoose User model
+ * (password hashing is handled solely by User's pre-save hook).
  */
 const register = async (req, res, next) => {
   try {
@@ -66,7 +65,7 @@ const register = async (req, res, next) => {
       });
     }
 
-    const existingUser = userDatabase.findUserByEmail(trimmedEmail);
+    const existingUser = await User.findOne({ email: trimmedEmail });
     if (existingUser) {
       return res.status(409).json({
         success: false,
@@ -74,33 +73,38 @@ const register = async (req, res, next) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
-    const createdUser = userDatabase.createUser({
+    const createdUser = await User.create({
       name: trimmedName,
       email: trimmedEmail,
-      password: hashedPassword,
+      password,
     });
 
-    const token = generateAuthToken(createdUser.id);
+    const token = generateAuthToken(createdUser._id.toString());
 
     return res.status(201).json({
       success: true,
       message: "User registered successfully",
       token,
       user: {
-        id: createdUser.id,
+        id: createdUser._id,
         name: createdUser.name,
         email: createdUser.email,
       },
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered.",
+      });
+    }
     return next(error);
   }
 };
 
 /**
  * POST /api/auth/login
- * Authenticates a user by email and password and returns a JWT.
+ * Authenticates a user against MongoDB using User.comparePassword() and returns a JWT.
  */
 const login = async (req, res, next) => {
   try {
@@ -119,7 +123,7 @@ const login = async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const userRecord = userDatabase.findUserByEmail(normalizedEmail);
+    const userRecord = await User.findOne({ email: normalizedEmail }).select("+password");
 
     if (!userRecord) {
       return res.status(401).json({
@@ -128,7 +132,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const isPasswordValid = await bcrypt.compare(password, userRecord.password);
+    const isPasswordValid = await userRecord.comparePassword(password);
     if (!isPasswordValid) {
       return res.status(401).json({
         success: false,
@@ -136,14 +140,14 @@ const login = async (req, res, next) => {
       });
     }
 
-    const token = generateAuthToken(userRecord.id);
+    const token = generateAuthToken(userRecord._id.toString());
 
     return res.status(200).json({
       success: true,
       message: "Login successful",
       token,
       user: {
-        id: userRecord.id,
+        id: userRecord._id,
         name: userRecord.name,
         email: userRecord.email,
       },
@@ -155,14 +159,13 @@ const login = async (req, res, next) => {
 
 /**
  * GET /api/auth/me
- * Returns safe profile information for the currently authenticated user.
+ * Fetches safe user profile from MongoDB for the verified JWT user ID.
  */
 const getMe = async (req, res, next) => {
   try {
-    const userId = req.user?.id;
-    const safeUser = userDatabase.findUserById(userId);
+    const user = await User.findById(req.user.id);
 
-    if (!safeUser) {
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found",
@@ -171,7 +174,12 @@ const getMe = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      user: safeUser,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        createdAt: user.createdAt,
+      },
     });
   } catch (error) {
     return next(error);

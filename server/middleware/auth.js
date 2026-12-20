@@ -1,15 +1,16 @@
 // ============================================================
-// StudyAI - Day 12: JWT Authentication Middleware (ES Module)
+// StudyAI - Day 13: JWT Authentication Middleware with MongoDB (ES Module)
 // ============================================================
 
 import jwt from "jsonwebtoken";
-import { userDatabase } from "../data/userDatabase.js";
+import mongoose from "mongoose";
+import User from "../models/User.js";
 
 /**
- * Protects private routes by validating the Authorization Bearer JWT.
- * Attaches the verified user's ID (and safe profile fields when present) to req.user.
+ * Protects private routes by validating the Authorization Bearer JWT
+ * and verifying that the user exists in MongoDB.
  */
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (typeof authHeader !== "string" || !authHeader.startsWith("Bearer ")) {
@@ -34,15 +35,35 @@ const protect = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, jwtSecret);
-    if (!decoded || typeof decoded !== "object" || !decoded.id) {
+    if (
+      !decoded ||
+      typeof decoded !== "object" ||
+      !decoded.id ||
+      !mongoose.Types.ObjectId.isValid(decoded.id)
+    ) {
       return res.status(401).json({
         success: false,
         message: "Not authorized. Invalid authentication token.",
       });
     }
 
-    const safeUser = userDatabase.findUserById(decoded.id);
-    req.user = safeUser ? { ...safeUser } : { id: decoded.id };
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      if (req.baseUrl === "/api/auth" && req.path === "/me") {
+        req.user = { id: decoded.id };
+        return next();
+      }
+      return res.status(401).json({
+        success: false,
+        message: "Not authorized. User no longer exists.",
+      });
+    }
+
+    req.user = {
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+    };
 
     return next();
   } catch (error) {

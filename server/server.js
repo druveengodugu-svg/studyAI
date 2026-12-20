@@ -1,5 +1,5 @@
 // ============================================================
-// StudyAI - Day 12: Express Backend Server with JWT Auth (ES Module)
+// StudyAI - Day 13: Express Backend Server with MongoDB & JWT Auth
 // ============================================================
 
 import path from "node:path";
@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import { connectDB, getDatabaseStatus } from "./config/database.js";
 import logger from "./middleware/logger.js";
 import authRoutes from "./routes/authRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
@@ -22,42 +23,50 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-// 3. Configure CORS
+// 3. Configure CORS and JSON body parsing
 app.use(cors());
-
-// 4. Configure JSON body parsing
 app.use(express.json());
 
-// 5. Register request logger before routes
+// 4. Register request logger before routes
 app.use(logger);
 
-// 6. Public health check endpoint (Day 10)
+// 5. Public health check endpoint (exposes connection status without credentials)
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "StudyAI backend is running",
     status: "healthy",
+    database: getDatabaseStatus(),
   });
 });
 
-// 7. Mount Authentication & Protected Task REST API routes
+// 6. Mount Authentication & Protected Task REST API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 
-// 8. Register 404 handler for unknown routes
+// 7. Register 404 and global error-handling middleware
 app.use(notFoundHandler);
-
-// 9. Register global error handler after all routes and 404 handler
 app.use(errorHandler);
 
-// 10. Start server
-const server = app.listen(PORT, () => {
-  console.log(`StudyAI Express server running on port ${PORT}`);
-});
+// 8. Connect to MongoDB first, then start accepting API requests
+const startServer = async () => {
+  try {
+    await connectDB();
 
-server.on("error", (error) => {
-  console.error(`Failed to start StudyAI server on port ${PORT}: ${error.message}`);
-  process.exitCode = 1;
-});
+    const server = app.listen(PORT, () => {
+      console.log(`StudyAI Express server running on port ${PORT}`);
+    });
 
-export { app, server };
+    server.on("error", (error) => {
+      console.error(`Failed to start StudyAI server on port ${PORT}: ${error.message}`);
+      process.exit(1);
+    });
+  } catch (error) {
+    console.error("Server startup aborted because MongoDB connection failed.");
+    process.exit(1);
+  }
+};
+
+startServer();
+
+export { app };
