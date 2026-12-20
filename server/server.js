@@ -1,5 +1,5 @@
 // ============================================================
-// StudyAI - Day 10: Express Backend Server (ES Module)
+// StudyAI - Day 11: Express Backend Server (ES Module)
 // ============================================================
 
 import path from "node:path";
@@ -7,23 +7,30 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import logger from "./middleware/logger.js";
+import taskRoutes from "./routes/taskRoutes.js";
+import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load environment variables explicitly from server/.env
+// 1. Load environment variables explicitly from server/.env
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 
+// 2. Initialize Express
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-// Enable Cross-Origin Resource Sharing and JSON body parsing
+// 3. Configure CORS
 app.use(cors());
+
+// 4. Configure JSON body parsing
 app.use(express.json());
 
-/**
- * Health check endpoint to verify that the Express server is running.
- */
+// 5. Register request logger before routes
+app.use(logger);
+
+// 6. Health check endpoint (Day 10)
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -32,21 +39,16 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Clean error-handling middleware (does not expose env variables or internal secrets)
-app.use((err, req, res, next) => {
-  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid JSON request body",
-    });
-  }
+// 7. Mount Task REST API routes
+app.use("/api/tasks", taskRoutes);
 
-  return res.status(err.status || 500).json({
-    success: false,
-    message: "Internal server error",
-  });
-});
+// 8. Register 404 handler for unknown routes
+app.use(notFoundHandler);
 
+// 9. Register global error handler after all routes and 404 handler
+app.use(errorHandler);
+
+// 10. Start server
 const server = app.listen(PORT, () => {
   console.log(`StudyAI Express server running on port ${PORT}`);
 });
