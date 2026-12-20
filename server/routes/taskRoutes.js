@@ -1,5 +1,5 @@
 // ============================================================
-// StudyAI - Day 11: Task REST API Routes (ES Module)
+// StudyAI - Day 12: Protected Task REST API Routes (ES Module)
 // ============================================================
 
 import { Router } from "express";
@@ -10,12 +10,16 @@ import {
   updateTask,
   deleteTask,
 } from "../controllers/taskController.js";
+import { protect } from "../middleware/auth.js";
 import {
   validateCreateTask,
   validateUpdateTask,
 } from "../middleware/validateTask.js";
 
 const router = Router();
+
+// All /api/tasks routes require a valid authenticated JWT
+router.use(protect);
 
 router.get("/", getAllTasks);
 router.get("/:id", getTaskById);

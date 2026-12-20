@@ -1,20 +1,32 @@
 // ============================================================
-// StudyAI - Day 11: Task Controllers (ES Module)
+// StudyAI - Day 12: User-Scoped Task Controllers (ES Module)
 // Reuses Day 3 database.js, Day 1 sampleData.js, and Day 3 transforms.js.
+// Legacy sample tasks without userId remain inaccessible to authenticated users.
 // ============================================================
 
 import { createDatabase } from "../data/database.js";
 import { student as sampleStudent, tasks as sampleTasks } from "../data/sampleData.js";
 import transforms from "../utils/transforms.js";
 
-const { transformTask, transformTasks } = transforms;
+const { transformTask } = transforms;
 
 const SUPPORTED_SORT_FIELDS = ["dueDate", "priority", "title", "status", "subject", "id"];
 const SUPPORTED_SORT_ORDERS = ["asc", "desc"];
 
 /**
+ * Formats a task for API responses while preserving its owner userId.
+ * @param {Object} task - Stored task object.
+ * @returns {Object} Clean API task object.
+ */
+const formatTaskResponse = (task) => ({
+  ...transformTask(task),
+  ...(task?.userId !== undefined ? { userId: task.userId } : {}),
+});
+
+/**
  * Builds an independent seed copy from Day 1 sampleData with "task-001" string IDs
  * so the original sampleData arrays and objects remain completely untouched.
+ * Note: Legacy sample tasks have no userId and are therefore hidden from user queries.
  */
 const buildInitialSeedData = () => ({
   student: {
@@ -34,7 +46,7 @@ const db = createDatabase(buildInitialSeedData());
 
 /**
  * GET /api/tasks
- * Retrieves tasks with optional status/priority filtering and sorting.
+ * Retrieves tasks owned by req.user.id with optional status/priority filtering and sorting.
  */
 const getAllTasks = async (req, res, next) => {
   try {
@@ -55,13 +67,14 @@ const getAllTasks = async (req, res, next) => {
     }
 
     const matchingTasks = db.getAllTasks({
+      userId: req.user.id,
       status,
       priority,
       sortBy: sort,
       order: order ?? "asc",
     });
 
-    const formattedTasks = transformTasks(matchingTasks);
+    const formattedTasks = matchingTasks.map(formatTaskResponse);
 
     return res.status(200).json({
       success: true,
@@ -75,14 +88,14 @@ const getAllTasks = async (req, res, next) => {
 
 /**
  * GET /api/tasks/:id
- * Retrieves a single task by ID, or returns HTTP 404 if not found.
+ * Retrieves a single task owned by req.user.id, or returns HTTP 404 if missing or unowned.
  */
 const getTaskById = async (req, res, next) => {
   try {
     const { id } = req.params;
     const task = db.getTask(id);
 
-    if (!task) {
+    if (!task || task.userId !== req.user.id) {
       return res.status(404).json({
         success: false,
         message: "Task not found",
@@ -91,7 +104,7 @@ const getTaskById = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      data: transformTask(task),
+      data: formatTaskResponse(task),
     });
   } catch (error) {
     return next(error);
@@ -100,7 +113,7 @@ const getTaskById = async (req, res, next) => {
 
 /**
  * POST /api/tasks
- * Creates a new task in the database and returns HTTP 201.
+ * Creates a new task owned by req.user.id (never trusting client-supplied userId).
  */
 const createTask = async (req, res, next) => {
   try {
@@ -111,6 +124,7 @@ const createTask = async (req, res, next) => {
       subject: subject.trim(),
       status,
       priority,
+      userId: req.user.id,
       ...(dueDate !== undefined ? { dueDate } : {}),
     };
 
@@ -119,7 +133,7 @@ const createTask = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       message: "Task created successfully",
-      data: transformTask(createdTask),
+      data: formatTaskResponse(createdTask),
     });
   } catch (error) {
     return next(error);
@@ -128,11 +142,20 @@ const createTask = async (req, res, next) => {
 
 /**
  * PUT /api/tasks/:id
- * Updates supplied fields on an existing task immutably while preserving its ID.
+ * Updates supplied fields on an owned task immutably while preserving id and userId.
  */
 const updateTask = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const existingTask = db.getTask(id);
+
+    if (!existingTask || existingTask.userId !== req.user.id) {
+      return res.status(404).json({
+        success: false,
+        message: "Task not found",
+      });
+    }
+
     const { title, subject, status, priority, dueDate } = req.body;
 
     const updates = {};
@@ -144,17 +167,10 @@ const updateTask = async (req, res, next) => {
 
     const updatedTask = db.updateTask(id, updates);
 
-    if (!updatedTask) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found",
-      });
-    }
-
     return res.status(200).json({
       success: true,
       message: "Task updated successfully",
-      data: transformTask(updatedTask),
+      data: formatTaskResponse(updatedTask),
     });
   } catch (error) {
     return next(error);
@@ -163,24 +179,26 @@ const updateTask = async (req, res, next) => {
 
 /**
  * DELETE /api/tasks/:id
- * Deletes a task by ID and returns HTTP 200, or HTTP 404 if it does not exist.
+ * Deletes an owned task by ID, or returns HTTP 404 if missing or owned by another user.
  */
 const deleteTask = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const deletedTask = db.deleteTask(id);
+    const existingTask = db.getTask(id);
 
-    if (!deletedTask) {
+    if (!existingTask || existingTask.userId !== req.user.id) {
       return res.status(404).json({
         success: false,
         message: "Task not found",
       });
     }
 
+    const deletedTask = db.deleteTask(id);
+
     return res.status(200).json({
       success: true,
       message: "Task deleted successfully",
-      data: transformTask(deletedTask),
+      data: formatTaskResponse(deletedTask),
     });
   } catch (error) {
     return next(error);

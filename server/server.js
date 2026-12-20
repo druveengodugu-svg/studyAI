@@ -1,5 +1,5 @@
 // ============================================================
-// StudyAI - Day 11: Express Backend Server (ES Module)
+// StudyAI - Day 12: Express Backend Server with JWT Auth (ES Module)
 // ============================================================
 
 import path from "node:path";
@@ -8,6 +8,7 @@ import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
 import logger from "./middleware/logger.js";
+import authRoutes from "./routes/authRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
@@ -30,7 +31,7 @@ app.use(express.json());
 // 5. Register request logger before routes
 app.use(logger);
 
-// 6. Health check endpoint (Day 10)
+// 6. Public health check endpoint (Day 10)
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -39,7 +40,8 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// 7. Mount Task REST API routes
+// 7. Mount Authentication & Protected Task REST API routes
+app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
 
 // 8. Register 404 handler for unknown routes

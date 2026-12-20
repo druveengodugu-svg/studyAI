@@ -1,5 +1,5 @@
 // ============================================================
-// StudyAI - Day 11: 404 & Global Error-Handling Middleware (ES Module)
+// StudyAI - Day 12: 404 & Global Error-Handling Middleware (ES Module)
 // ============================================================
 
 /**
@@ -14,13 +14,28 @@ const notFoundHandler = (req, res) => {
 
 /**
  * Global error-handling middleware registered after all routes and 404 handler.
- * Handles malformed JSON bodies (400) and unexpected errors (500) without exposing internals.
+ * Handles malformed JSON bodies (400), JWT errors (401), known HTTP errors (4xx),
+ * and unexpected errors (500) without exposing secrets or stack traces.
  */
 const errorHandler = (err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
     return res.status(400).json({
       success: false,
       message: "Invalid JSON request body",
+    });
+  }
+
+  if (err?.name === "TokenExpiredError") {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication token has expired.",
+    });
+  }
+
+  if (err?.name === "JsonWebTokenError" || err?.name === "NotBeforeError") {
+    return res.status(401).json({
+      success: false,
+      message: "Not authorized. Invalid authentication token.",
     });
   }
 

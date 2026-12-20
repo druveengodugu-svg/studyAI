@@ -285,6 +285,7 @@ const createDatabase = (sampleData = {}) => {
       ...existingTask,
       ...cloneValue(updates),
       id: existingTask.id, // Keep original ID immutable
+      ...(existingTask.userId !== undefined ? { userId: existingTask.userId } : {}),
     };
 
     tasksStore = tasksStore.map((task) => (task.id === id ? updatedTask : task));
@@ -322,6 +323,7 @@ const createDatabase = (sampleData = {}) => {
       status,
       priority,
       subject,
+      userId,
       sortBy,
       order = "asc",
       limit,
@@ -339,11 +341,15 @@ const createDatabase = (sampleData = {}) => {
     const targetStatus = status ?? filterObj.status;
     const targetPriority = priority ?? filterObj.priority;
     const targetSubject = subject ?? filterObj.subject;
+    const targetUserId = userId ?? filterObj.userId;
     const sliceEnd = limit !== undefined ? limit : tasksStore.length;
 
     return tasksStore
       .filter((task) => {
         if (typeof filterOption === "function" && !filterOption(cloneValue(task))) {
+          return false;
+        }
+        if (targetUserId !== undefined && task.userId !== targetUserId) {
           return false;
         }
         if (targetStatus !== undefined && task.status !== targetStatus) {
