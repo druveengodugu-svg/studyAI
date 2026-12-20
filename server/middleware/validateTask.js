@@ -1,6 +1,9 @@
 // ============================================================
-// StudyAI - Day 11: Task Validation Middleware (ES Module)
+// StudyAI - Day 14: Task Validation Middleware (ES Module)
+// Supports both string `subject` and ObjectId `subjectId`.
 // ============================================================
+
+import mongoose from "mongoose";
 
 const VALID_STATUSES = ["pending", "in-progress", "completed"];
 const VALID_PRIORITIES = ["high", "medium", "low"];
@@ -49,8 +52,7 @@ const isValidDueDate = (value) => {
 };
 
 /**
- * Validates shared optional/supplied fields (title, subject, status, priority, dueDate)
- * without mutating req.body.
+ * Validates shared optional/supplied fields without mutating req.body.
  * @param {Object} body - Request payload.
  * @param {Object} options - Validation mode options.
  * @param {boolean} options.requireAll - True for POST creation, false for partial PUT updates.
@@ -67,9 +69,25 @@ const collectValidationErrors = (body, { requireAll }) => {
     }
   }
 
-  if (requireAll || body.subject !== undefined) {
-    if (typeof body.subject !== "string" || body.subject.trim() === "") {
+  // On create, allow either non-empty `subject` string OR valid `subjectId` ObjectId
+  if (requireAll) {
+    const hasSubjectString = typeof body.subject === "string" && body.subject.trim() !== "";
+    const hasSubjectId = body.subjectId !== undefined && body.subjectId !== null;
+
+    if (!hasSubjectString && !hasSubjectId) {
       errors.push("Subject is required and must be a non-empty string.");
+    } else if (body.subject !== undefined && !hasSubjectString) {
+      errors.push("Subject is required and must be a non-empty string.");
+    }
+  } else if (body.subject !== undefined) {
+    if (typeof body.subject !== "string" || body.subject.trim() === "") {
+      errors.push("Subject must be a non-empty string.");
+    }
+  }
+
+  if (body.subjectId !== undefined && body.subjectId !== null) {
+    if (typeof body.subjectId !== "string" || !mongoose.Types.ObjectId.isValid(body.subjectId)) {
+      errors.push("subjectId must be a valid ObjectId.");
     }
   }
 
@@ -117,7 +135,7 @@ const validateCreateTask = (req, res, next) => {
   return next();
 };
 
-const UPDATABLE_FIELDS = ["title", "subject", "status", "priority", "dueDate"];
+const UPDATABLE_FIELDS = ["title", "subject", "subjectId", "status", "priority", "dueDate"];
 
 /**
  * Middleware for PUT /api/tasks/:id: allows partial updates, rejects empty body,
@@ -155,6 +173,7 @@ export {
   VALID_STATUSES,
   VALID_PRIORITIES,
   MAX_TITLE_LENGTH,
+  isValidDueDate,
   validateCreateTask,
   validateUpdateTask,
 };

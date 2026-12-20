@@ -1,5 +1,6 @@
 // ============================================================
-// StudyAI - Day 13: Express Backend Server with MongoDB & JWT Auth
+// StudyAI - Day 14: Express Backend Server with MongoDB,
+// JWT Auth, Subjects, Tasks, and Dashboard Analytics
 // ============================================================
 
 import path from "node:path";
@@ -11,6 +12,8 @@ import { connectDB, getDatabaseStatus } from "./config/database.js";
 import logger from "./middleware/logger.js";
 import authRoutes from "./routes/authRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
+import subjectRoutes from "./routes/subjectRoutes.js";
+import statsRoutes from "./routes/statsRoutes.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -40,9 +43,11 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// 6. Mount Authentication & Protected Task REST API routes
+// 6. Mount Authentication, Subject, Task, and Analytics REST API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/subjects", subjectRoutes);
+app.use("/api/stats", statsRoutes);
 
 // 7. Register 404 and global error-handling middleware
 app.use(notFoundHandler);

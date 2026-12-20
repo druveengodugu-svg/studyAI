@@ -42,9 +42,12 @@ const errorHandler = (err, req, res, next) => {
   }
 
   if (err?.code === 11000) {
-    const duplicateMessage = err?.keyPattern?.email
-      ? "Email is already registered."
-      : "Duplicate field value entered.";
+    let duplicateMessage = "Duplicate field value entered.";
+    if (err?.keyPattern?.email) {
+      duplicateMessage = "Email is already registered.";
+    } else if (err?.keyPattern?.name) {
+      duplicateMessage = "Subject name already exists for this user.";
+    }
     return res.status(409).json({
       success: false,
       message: duplicateMessage,

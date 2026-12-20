@@ -1,5 +1,7 @@
 // ============================================================
-// StudyAI - Day 13: Task Mongoose Model (ES Module)
+// StudyAI - Day 14: Task Mongoose Model with Subject Ref & completedAt
+// Safe migration: preserves legacy string `subject` while adding
+// ObjectId `subjectId` reference and `completedAt` timestamp.
 // ============================================================
 
 import mongoose from "mongoose";
@@ -16,6 +18,11 @@ const taskSchema = new mongoose.Schema(
       type: String,
       required: [true, "Subject is required"],
       trim: true,
+    },
+    subjectId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Subject",
+      default: null,
     },
     status: {
       type: String,
@@ -35,6 +42,10 @@ const taskSchema = new mongoose.Schema(
     },
     dueDate: {
       type: Date,
+    },
+    completedAt: {
+      type: Date,
+      default: null,
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -60,15 +71,27 @@ const taskSchema = new mongoose.Schema(
   }
 );
 
-// Indexes optimize per-user queries, status/priority filtering, and dueDate sorting
+// Indexes optimize per-user queries, filtering, sorting, and weekly completion analytics
 taskSchema.index({ userId: 1 });
 taskSchema.index({ userId: 1, status: 1 });
 taskSchema.index({ userId: 1, priority: 1 });
 taskSchema.index({ userId: 1, dueDate: 1 });
+taskSchema.index({ userId: 1, subjectId: 1 });
+taskSchema.index({ userId: 1, completedAt: 1 });
 
-// Keep updatedAt synchronized on document save
+// Keep updatedAt and completedAt synchronized on document save
 taskSchema.pre("save", function () {
   this.updatedAt = new Date();
+
+  if (this.isNew || this.isModified("status")) {
+    if (this.status === "completed") {
+      if (!this.completedAt) {
+        this.completedAt = new Date();
+      }
+    } else {
+      this.completedAt = null;
+    }
+  }
 });
 
 const Task = mongoose.model("Task", taskSchema);
